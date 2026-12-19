@@ -2,7 +2,7 @@
 <html lang="zh-Hant-HK">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
@@ -33,7 +33,10 @@
   }
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;background:var(--bg)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{margin:0;padding:0;background:var(--bg);touch-action:manipulation}
+button,input,select,textarea,a,[role="button"],
+.fav-card,.route-card,.stop-card,.stop-row,.stop-route-row,.chip,.key{touch-action:manipulation}
 body{min-height:100dvh}
 body{
   font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
@@ -41,7 +44,7 @@ body{
   padding-bottom:calc(var(--nav-h) + var(--nav-safe) + 16px);
 }
 button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
-input{font-family:inherit}
+input,select,textarea{font-family:inherit;font-size:16px}
 .num{font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 
@@ -512,6 +515,9 @@ nav::after{content:"";position:absolute;left:0;right:0;top:100%;height:120px;bac
 
 <script>
 "use strict";
+/* App-like PWA: stop double-tap / pinch zoom from hijacking taps. */
+document.addEventListener("dblclick", function(e){ e.preventDefault(); }, {passive:false});
+document.addEventListener("gesturestart", function(e){ e.preventDefault(); }, {passive:false});
 var API = "https://data.etabus.gov.hk/v1/transport/kmb";
 var REFRESH_SECS = 30;
 var POPULAR = ["1","1A","2","6","9","68X","69X","96R","260X","268B","269B","960"];
