@@ -43,7 +43,7 @@ input{font-family:inherit}
 button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 
 /* ---------- header (slim) ---------- */
-header{background:var(--red);color:#fff;padding:14px 18px 12px}
+header{background:var(--red);color:#fff;padding:calc(14px + env(safe-area-inset-top,0px)) 18px 12px;-webkit-backdrop-filter:none;backdrop-filter:none}
 .head-row{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:880px;margin:0 auto}
 .head-live{font-size:16px;font-weight:800;letter-spacing:.02em}
 .head-sub{margin-top:2px;font-size:13px;opacity:.92;font-weight:500}
