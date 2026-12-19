@@ -1,0 +1,1481 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#d71920" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="九巴班次" />
+<meta name="description" content="九巴實時到站預報：搜尋路線或站名、附近站點、收藏常用站點，每 30 秒自動更新。" />
+<title>九巴班次報時</title>
+<style>
+:root{
+  --red:#d71920; --red-dark:#a30f16; --red-soft:#fdecec;
+  --bg:#f4f4f6; --card:#ffffff; --ink:#17181c; --muted:#62666f;
+  --line:#e2e3e9; --chip:#ececf0; --green:#078a48; --amber:#a35f00;
+  --shadow:0 2px 14px rgba(20,10,10,.08);
+  --nav-h:68px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --red:#e8262e; --red-dark:#b3121a; --red-soft:#3a1518;
+    --bg:#101114; --card:#1b1c21; --ink:#f2f2f4; --muted:#a3a9b4;
+    --line:#2b2d34; --chip:#26282f; --green:#2fbf71; --amber:#e8a33d;
+    --shadow:0 2px 14px rgba(0,0,0,.4);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+  background:var(--bg); color:var(--ink); font-size:17px;
+  padding-bottom:calc(var(--nav-h) + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 16px);
+}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input{font-family:inherit}
+.num{font-family:-apple-system,BlinkMacSystemFont,"PingFang HK","Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+
+/* ---------- header (slim) ---------- */
+header{background:var(--red);color:#fff;padding:14px 18px 12px}
+.head-row{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:880px;margin:0 auto}
+.head-live{font-size:16px;font-weight:800;letter-spacing:.02em}
+.head-sub{margin-top:2px;font-size:13px;opacity:.92;font-weight:500}
+.live-dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#7dffb0;margin-right:6px;vertical-align:1px;animation:pulse 1.6s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.clock{text-align:right;flex:none}
+.clock .time{font-size:36px;font-weight:700;line-height:1}
+.clock .date{font-size:12.5px;opacity:.92;margin-top:2px;font-weight:500}
+@media (prefers-reduced-motion: reduce){.live-dot,.skel-bar{animation:none!important}}
+
+main{max-width:880px;margin:0 auto;padding:14px 14px 8px}
+.screen{display:none}
+.screen.active{display:block}
+
+/* ---------- big search ---------- */
+.search-sticky{position:sticky;top:0;z-index:25;background:var(--bg);padding:4px 0 10px}
+.search-box{
+  display:flex;align-items:center;gap:10px;background:var(--card);
+  border:2.5px solid var(--line);border-radius:18px;padding:6px 8px 6px 16px;
+  box-shadow:var(--shadow);min-height:68px;
+}
+.search-box:focus-within{border-color:var(--red)}
+.search-box svg{flex:none;color:var(--red)}
+.search-box input{
+  flex:1;min-width:0;border:none;outline:none;background:transparent;color:var(--ink);
+  font-size:21px;font-weight:700;height:52px;
+}
+.search-box input::placeholder{font-size:17px;font-weight:500;color:var(--muted)}
+.clear-btn{
+  flex:none;min-width:52px;height:52px;border-radius:14px;background:var(--chip);
+  font-size:16px;font-weight:700;color:var(--ink);display:none;align-items:center;justify-content:center;padding:0 10px;
+}
+.clear-btn.show{display:flex}
+.search-hint{font-size:13.5px;color:var(--muted);margin:8px 4px 0;font-weight:500}
+.keypad-toggle{
+  margin-top:10px;min-height:48px;padding:8px 18px;border-radius:999px;
+  background:var(--card);border:1.5px solid var(--line);font-size:15.5px;font-weight:700;box-shadow:var(--shadow);
+}
+.keypad{display:none;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:var(--shadow)}
+.keypad.open{display:block}
+.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.key{height:56px;border-radius:12px;background:var(--chip);font-size:23px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.key:active{background:var(--red);color:#fff}
+.key:disabled{opacity:.2;pointer-events:none}
+.key.wide{grid-column:span 2;font-size:16px}
+.letter-keys{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.letter-keys .key{flex:1 1 54px;height:50px;font-size:19px}
+
+/* ---------- sections ---------- */
+.section-title{font-size:19px;font-weight:900;margin:24px 4px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.section-title:first-child{margin-top:6px}
+.section-title .hint{font-size:13.5px;color:var(--muted);font-weight:500}
+.section-title .spacer{flex:1}
+.text-btn{min-height:44px;padding:6px 12px;font-size:14.5px;font-weight:700;color:var(--red);border-radius:10px}
+
+/* ---------- favourites (home pinned + tab) ---------- */
+.fav-hint{
+  display:flex;gap:12px;align-items:center;background:var(--card);border:1.5px dashed var(--line);
+  border-radius:16px;padding:14px 16px;font-size:15px;line-height:1.55;color:var(--muted);font-weight:500;
+}
+.fav-hint .star{font-size:26px;color:var(--amber);flex:none}
+.fav-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+.fav-top{display:flex;align-items:center;gap:12px}
+.fav-info{flex:1;min-width:0;text-align:left;padding:0}
+.fav-info .stop{display:block;font-size:19px;font-weight:900;line-height:1.3}
+.fav-info .to{display:block;font-size:14.5px;color:var(--muted);margin-top:2px;font-weight:600}
+.fav-remove{flex:none;width:48px;height:48px;border-radius:12px;background:var(--chip);color:var(--muted);font-size:18px;display:flex;align-items:center;justify-content:center}
+.eta-row{display:flex;gap:10px;margin-top:14px}
+.eta-cell{flex:1;background:var(--chip);border-radius:14px;padding:10px 8px;text-align:center;min-width:0}
+.eta-cell.next{flex:1.35;background:var(--red);color:#fff}
+.eta-cell .label{font-size:12.5px;font-weight:700;letter-spacing:.06em;opacity:.85}
+.eta-cell .big{font-size:34px;font-weight:700;line-height:1.15;color:var(--red)}
+.eta-cell.next .big{font-size:46px;color:#fff}
+.eta-cell .big.soon{color:var(--green)}
+.eta-cell.next .big.soon{color:#b8ffd2}
+.eta-cell .big.word{font-size:21px;padding:7px 0}
+.eta-cell.next .big.word{font-size:26px;padding:9px 0}
+.eta-cell .big.none{font-size:17px;color:var(--muted);padding:9px 0;line-height:1.35}
+.eta-cell.next .big.none{color:#fff;font-size:20px}
+.eta-cell .unit{font-size:14px;font-weight:700;opacity:.85}
+.eta-cell .at{font-size:13.5px;font-weight:600;opacity:.85}
+.eta-cell .rmk{font-size:12px;font-weight:800;margin-top:2px;color:var(--amber)}
+.eta-cell.next .rmk{color:#ffe1a8}
+.fav-note{font-size:13px;color:var(--muted);font-weight:500;margin:2px 4px 0}
+
+/* ---------- nearby big button ---------- */
+.locate-btn{
+  width:100%;min-height:68px;border-radius:18px;background:var(--red);color:#fff;
+  font-size:20px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:10px;
+  box-shadow:0 6px 18px rgba(215,25,32,.3);padding:12px 16px;text-align:center;
+}
+.locate-btn:disabled{opacity:.65}
+.locate-sub{text-align:center;font-size:13.5px;color:var(--muted);margin-top:8px;font-weight:500}
+
+/* ---------- recent / popular ---------- */
+.chips{display:flex;flex-wrap:wrap;gap:9px}
+.chip{
+  min-height:52px;padding:10px 18px;border-radius:999px;background:var(--card);
+  border:1.5px solid var(--line);font-size:16.5px;font-weight:700;box-shadow:var(--shadow);
+  display:inline-flex;align-items:center;gap:7px;
+}
+.chip:active{border-color:var(--red);color:var(--red)}
+.chip .badge-mini{background:var(--red);color:#fff;border-radius:8px;padding:2px 9px;font-size:17px;font-weight:700}
+.popular-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pop-tile{
+  min-height:68px;border-radius:16px;background:var(--card);border:1.5px solid var(--line);
+  font-size:27px;font-weight:700;box-shadow:var(--shadow);letter-spacing:.02em;
+}
+.pop-tile:active{background:var(--red);color:#fff;border-color:var(--red)}
+
+/* ---------- result cards ---------- */
+.route-card,.stop-card{
+  width:100%;display:flex;align-items:center;gap:14px;text-align:left;
+  background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:15px 16px;margin-bottom:10px;box-shadow:var(--shadow);min-height:80px;
+}
+.route-card:active,.stop-card:active{border-color:var(--red)}
+.route-badge{
+  flex:none;min-width:68px;padding:9px 10px;border-radius:12px;text-align:center;
+  background:var(--red);color:#fff;font-size:26px;font-weight:700;line-height:1.05;
+}
+.route-badge.small{min-width:62px;font-size:22px}
+.route-dir{flex:1;min-width:0}
+.route-dir .to{display:block;font-size:20px;font-weight:900;line-height:1.3}
+.route-dir .from{display:block;font-size:14.5px;color:var(--muted);margin-top:3px;font-weight:500}
+.tag{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:999px;background:var(--red-soft);color:var(--red);margin-left:7px;vertical-align:2px}
+.chev{flex:none;color:var(--muted);font-size:26px;font-weight:700}
+.stop-card .pin{flex:none;width:46px;height:46px;border-radius:13px;background:var(--red-soft);color:var(--red);display:flex;align-items:center;justify-content:center}
+.stop-card .info{flex:1;min-width:0}
+.stop-card .name{display:block;font-size:19px;font-weight:800;line-height:1.3}
+.stop-card .en{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.dist{flex:none;text-align:right}
+.dist .d{font-size:23px;font-weight:700;color:var(--red);line-height:1.1}
+.dist .u{font-size:12.5px;color:var(--muted);font-weight:700}
+
+/* ---------- detail ---------- */
+.back-bar{position:sticky;top:0;z-index:25;background:var(--bg);padding:2px 0 10px}
+.back-btn{
+  display:inline-flex;align-items:center;gap:4px;min-height:52px;padding:8px 20px 8px 12px;
+  border-radius:999px;background:var(--card);border:1.5px solid var(--line);
+  font-size:17px;font-weight:800;box-shadow:var(--shadow);
+}
+.back-btn:active{border-color:var(--red);color:var(--red)}
+.detail-head{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:var(--shadow);margin-bottom:14px}
+.detail-top{display:flex;align-items:center;gap:14px}
+.detail-route{flex:none;font-size:44px;font-weight:700;background:var(--red);color:#fff;border-radius:14px;padding:6px 18px;line-height:1.1}
+.detail-dest{flex:1;min-width:0}
+.detail-dest .to{font-size:24px;font-weight:900;line-height:1.25}
+.detail-dest .from{font-size:15px;color:var(--muted);margin-top:4px;font-weight:500}
+.stop-title{font-size:26px;font-weight:900;line-height:1.3}
+.stop-title-en{font-size:14px;color:var(--muted);margin-top:3px}
+.swap-btn{
+  flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  min-width:64px;min-height:64px;border-radius:14px;background:var(--red-soft);color:var(--red);
+  font-size:13.5px;font-weight:800;padding:8px 6px;
+}
+.refresh-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding-top:13px;border-top:1px dashed var(--line);font-size:14px;color:var(--muted);font-weight:600}
+.refresh-btn{display:inline-flex;align-items:center;gap:7px;min-height:48px;padding:8px 18px;border-radius:999px;background:var(--chip);font-size:15.5px;font-weight:800;color:var(--ink);flex:none}
+.refresh-btn.spinning svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.countdown-bar{height:4px;border-radius:2px;background:var(--chip);margin-top:11px;overflow:hidden}
+.countdown-bar i{display:block;height:100%;background:var(--red);border-radius:2px;transition:width 1s linear}
+
+/* stop timeline: minutes inline, no expand */
+.stop-list{background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.stop-row{display:grid;grid-template-columns:36px 1fr auto 52px;align-items:center;gap:11px;padding:14px 12px 14px 16px;border-bottom:1px solid var(--line);min-height:78px}
+.stop-row:last-child{border-bottom:none}
+.stop-seq{width:34px;height:34px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:var(--muted)}
+.stop-row.terminus .stop-seq{background:var(--red);color:#fff}
+.stop-name{font-size:18.5px;font-weight:700;line-height:1.35;min-width:0}
+.stop-name .en{display:block;font-size:12.5px;color:var(--muted);font-weight:500;margin-top:1px}
+.stop-name .after{display:block;font-size:14px;color:var(--muted);font-weight:600;margin-top:3px}
+.stop-eta{text-align:right;min-width:84px}
+.stop-eta .mins{font-size:38px;font-weight:700;line-height:1;color:var(--red)}
+.stop-eta .mins.soon{color:var(--green)}
+.stop-eta .mins.word{font-size:20px;font-weight:900}
+.stop-eta .mins.none{font-size:16.5px;color:var(--muted);font-weight:800;line-height:1.3}
+.stop-eta .unit{font-size:13.5px;color:var(--muted);font-weight:700;margin-left:2px}
+.stop-eta .at{font-size:13.5px;color:var(--muted);margin-top:3px;font-weight:600}
+.stop-eta .rmk{font-size:12.5px;color:var(--amber);font-weight:800;margin-top:2px}
+.star-btn{width:52px;height:52px;border-radius:14px;background:var(--chip);font-size:25px;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.star-btn.on{background:#fff3d6;color:var(--amber)}
+@media (prefers-color-scheme: dark){.star-btn.on{background:#3d2f10}}
+
+/* stop detail route rows */
+.stop-route-row{display:grid;grid-template-columns:auto 1fr auto 52px;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:13px 12px 13px 14px;margin-bottom:10px;box-shadow:var(--shadow);min-height:82px}
+.stop-route-main{display:contents}
+.stop-route-row .dir{min-width:0;text-align:left;padding:0}
+.stop-route-row .to{display:block;font-size:18.5px;font-weight:900;line-height:1.3}
+.stop-route-row .after{display:block;font-size:14px;color:var(--muted);margin-top:3px;font-weight:600}
+
+/* ---------- states / skeleton ---------- */
+.empty{text-align:center;padding:42px 24px;color:var(--muted);background:var(--card);border:1.5px dashed var(--line);border-radius:18px}
+.empty .icon{font-size:42px;margin-bottom:10px}
+.empty .t{font-size:19px;font-weight:900;color:var(--ink);margin-bottom:7px}
+.empty .s{font-size:15.5px;line-height:1.65}
+.error-box{background:var(--red-soft);border:1.5px solid var(--red);border-radius:16px;padding:18px;margin:14px 0;display:none}
+.error-box.show{display:block}
+.error-box .t{font-weight:900;color:var(--red);font-size:18px;margin-bottom:5px}
+.error-box .s{font-size:15px;line-height:1.6}
+.error-box button{margin-top:14px;min-height:52px;padding:10px 26px;border-radius:999px;background:var(--red);color:#fff;font-size:16.5px;font-weight:800}
+.skel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 16px;margin-bottom:10px;box-shadow:var(--shadow)}
+.skel-bar{height:18px;border-radius:9px;background:linear-gradient(90deg,var(--chip) 25%,var(--line) 50%,var(--chip) 75%);background-size:200% 100%;animation:shimmer 1.2s infinite;margin-bottom:10px}
+.skel-bar:last-child{margin-bottom:0}
+.skel-bar.w40{width:40%}.skel-bar.w65{width:65%}.skel-bar.w85{width:85%}
+@keyframes shimmer{to{background-position:-200% 0}}
+.note{font-size:13px;color:var(--muted);line-height:1.65;margin:22px 4px 4px}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;transform:translate(-50%,16px);z-index:60;opacity:0;pointer-events:none;
+  bottom:calc(var(--nav-h) + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 16px);
+  background:var(--ink);color:var(--bg);font-size:15.5px;font-weight:700;
+  padding:13px 22px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.28);
+  transition:opacity .25s,transform .25s;max-width:92vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- bottom nav ---------- */
+nav{
+  position:fixed;left:0;right:0;bottom:0;z-index:40;
+  background:var(--card);border-top:1px solid var(--line);
+  padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+}
+.nav-inner{max-width:880px;margin:0 auto;display:flex;height:var(--nav-h)}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13.5px;font-weight:800;color:var(--muted);min-height:56px;position:relative}
+.nav-btn.active{color:var(--red)}
+.nav-btn.active::before{content:"";position:absolute;top:0;left:30%;right:30%;height:3.5px;border-radius:0 0 3px 3px;background:var(--red)}
+.nav-badge{position:absolute;top:9px;right:calc(50% - 28px);min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--red);color:#fff;font-size:11.5px;font-weight:800;display:none;align-items:center;justify-content:center}
+.nav-badge.show{display:flex}
+
+@media (min-width:720px){
+  .popular-grid{grid-template-columns:repeat(6,1fr)}
+  .results-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .results-grid .route-card,.results-grid .stop-card{margin-bottom:0}
+  .keypad{max-width:520px}
+  .detail-route{font-size:50px}
+}
+@media (max-width:380px){
+  .stop-row{grid-template-columns:32px 1fr auto 48px;gap:8px;padding-left:12px}
+  .stop-eta{min-width:72px}
+  .stop-eta .mins{font-size:33px}
+  .star-btn{width:48px;height:48px}
+  .detail-route{font-size:36px;padding:6px 13px}
+  .detail-dest .to{font-size:21px}
+}
+/* ---------- PWA install hint + update toast ---------- */
+.install-hint{margin:0 0 12px;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14.5px}
+.install-hint summary{font-weight:800;cursor:pointer;list-style:none}
+.install-hint summary::-webkit-details-marker{display:none}
+.install-hint .body{margin-top:8px;color:var(--muted);line-height:1.55;font-weight:600}
+.install-hint .install-btn{margin-top:10px;background:var(--red);color:#fff;font-weight:800;font-size:15px;padding:11px 18px;border-radius:999px;display:none}
+.update-toast{position:fixed;left:50%;transform:translate(-50%,16px);z-index:70;opacity:0;pointer-events:none;
+  bottom:calc(var(--nav-h) + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)) + 16px);
+  background:var(--red);color:#fff;font-size:15.5px;font-weight:800;padding:13px 22px;border-radius:999px;
+  box-shadow:0 8px 24px rgba(0,0,0,.28);transition:opacity .25s,transform .25s;max-width:92vw;text-align:center}
+.update-toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-row">
+    <div>
+      <div class="head-live"><span class="live-dot"></span>實時到站預報</div>
+      <div class="head-sub">每 30 秒自動更新</div>
+    </div>
+    <div class="clock">
+      <div class="time num" id="clockTime">--:--</div>
+      <div class="date" id="clockDate">香港時間</div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ============ 首頁 ============ -->
+  <section class="screen active" id="screen-home">
+    <details class="install-hint" id="installHint">
+      <summary>📲 安裝到主畫面，當 app 咁用 ▾</summary>
+      <div class="body">
+        iPhone／iPad：用 Safari 開呢頁，撳「分享」→「加入主畫面」。<br>
+        Android：用 Chrome 開，撳選單「安裝應用程式」／「加入主畫面」。<br>
+        安裝後收藏同最近搜尋會儲喺呢部裝置，重新開都仲喺度。
+        <br><button class="install-btn" id="installBtn">立即安裝</button>
+      </div>
+    </details>
+    <div class="search-sticky">
+      <div class="search-box">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+        <input id="searchInput" type="text" autocomplete="off" autocapitalize="characters"
+               placeholder="搜尋路線或站名" aria-label="搜尋路線或站名">
+        <button class="clear-btn" id="searchClear">清除</button>
+      </div>
+      <div class="search-hint" id="searchHint">例如輸入「68X」查路線，或「旺角」查巴士站</div>
+      <button class="keypad-toggle" id="keypadToggle" aria-expanded="false">⌨ 用路線鍵盤輸入</button>
+      <div class="keypad" id="keypad" aria-label="路線鍵盤">
+        <div class="keys" id="digitKeys"></div>
+        <div class="letter-keys" id="letterKeys"></div>
+      </div>
+    </div>
+
+    <div class="error-box" id="homeError">
+      <div class="t">未能連線九巴</div>
+      <div class="s" id="homeErrorMsg">請檢查網絡連線後再試。</div>
+      <button id="homeRetry">重新載入</button>
+    </div>
+
+    <!-- 搜尋結果（打字時顯示，取代首頁各區） -->
+    <div id="searchResults" style="display:none"></div>
+
+    <div id="homeSections">
+      <div class="section-title">⭐ 我的收藏 <span class="hint" id="favHomeHint"></span></div>
+      <div id="favHomeList"></div>
+      <div class="fav-hint" id="favHomeEmpty">
+        <span class="star">☆</span>
+        <span>未有收藏。查到常用站點後撳 <b>☆</b>，班次就會置頂喺度，一開即睇，唔使再搜尋。</span>
+      </div>
+
+      <div class="section-title">📍 附近巴士站</div>
+      <button class="locate-btn" id="locateBtnHome">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
+        <span id="locateLabelHome">一撳搵我附近嘅站</span>
+      </button>
+      <div class="locate-sub">授權定位後，即刻列出最近嘅站同距離</div>
+      <div id="homeNearby" style="margin-top:14px"></div>
+
+      <div id="recentWrap" style="display:none">
+        <div class="section-title">最近搜尋 <span class="spacer"></span>
+          <button class="text-btn" id="recentClear">清除記錄</button>
+        </div>
+        <div class="chips" id="recentChips"></div>
+      </div>
+
+      <div class="section-title">熱門路線 <span class="hint">撳路線，再揀方向</span></div>
+      <div class="popular-grid" id="popularGrid"></div>
+
+      <p class="note">到站時間來自九巴開放數據（data.etabus.gov.hk），實際到站可能因路面情況有所不同，請預留時間候車。收藏同最近搜尋會儲喺呢部裝置，重新開啟仍然保留。</p>
+    </div>
+  </section>
+
+  <!-- ============ 路線詳情 ============ -->
+  <section class="screen" id="screen-route">
+    <div class="back-bar"><button class="back-btn" data-back>‹ <span class="back-label">返回</span></button></div>
+    <div class="detail-head">
+      <div class="detail-top">
+        <div class="detail-route num" id="detailRouteNo">—</div>
+        <div class="detail-dest">
+          <div class="to" id="detailTo">—</div>
+          <div class="from" id="detailFrom">—</div>
+        </div>
+        <button class="swap-btn" id="swapDir" aria-label="轉換方向">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v13M7 4 4 7M7 4l3 3M17 20V7M17 20l3-3M17 20l-3-3"/></svg>
+          轉方向
+        </button>
+      </div>
+      <div class="refresh-row">
+        <span class="updated-label">載入中…</span>
+        <button class="refresh-btn" data-refresh>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>
+          即時刷新
+        </button>
+      </div>
+      <div class="countdown-bar"><i class="countdown-fill" style="width:100%"></i></div>
+    </div>
+    <div class="error-box" id="detailError">
+      <div class="t">未能取得實時班次</div>
+      <div class="s" id="detailErrorMsg">請檢查網絡連線後再試。</div>
+      <button id="detailRetry">重試</button>
+    </div>
+    <div class="section-title">沿途站點 <span class="hint">每站已顯示下一班時間 · 撳 ☆ 收藏常用站</span></div>
+    <div id="detailStops"></div>
+  </section>
+
+  <!-- ============ 附近站 ============ -->
+  <section class="screen" id="screen-nearby">
+    <div class="section-title" style="margin-top:4px">附近巴士站</div>
+    <button class="locate-btn" id="locateBtn">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
+      <span id="locateLabel">一撳搵我附近嘅站</span>
+    </button>
+    <div class="locate-sub">或者返首頁搜尋站名，例如「沙田站」</div>
+    <div class="error-box" id="nearbyError">
+      <div class="t" id="nearbyErrorTitle">未能取得位置</div>
+      <div class="s" id="nearbyErrorMsg">你可以改用首頁搜尋站名。</div>
+      <button id="nearbyRetry">再試一次</button>
+    </div>
+    <div class="section-title" id="nearbyTitle" style="display:none">最近嘅站 <span class="hint">按距離排序</span></div>
+    <div id="nearbyResults" style="margin-top:14px"></div>
+    <div class="empty" id="nearbyEmpty" style="margin-top:16px">
+      <div class="icon">📍</div>
+      <div class="t">未有站點</div>
+      <div class="s">撳上面大掣授權定位，<br>最近 20 個站即刻列出。</div>
+    </div>
+  </section>
+
+  <!-- ============ 站點詳情 ============ -->
+  <section class="screen" id="screen-stop">
+    <div class="back-bar"><button class="back-btn" data-back>‹ <span class="back-label">返回</span></button></div>
+    <div class="detail-head">
+      <div class="stop-title" id="stopDetailName">—</div>
+      <div class="stop-title-en" id="stopDetailEn">—</div>
+      <div class="refresh-row">
+        <span class="updated-label">載入中…</span>
+        <button class="refresh-btn" data-refresh>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>
+          即時刷新
+        </button>
+      </div>
+      <div class="countdown-bar"><i class="countdown-fill" style="width:100%"></i></div>
+    </div>
+    <div class="error-box" id="stopError">
+      <div class="t">未能取得實時班次</div>
+      <div class="s" id="stopErrorMsg">請檢查網絡連線後再試。</div>
+      <button id="stopRetry">重試</button>
+    </div>
+    <div class="section-title">此站所有路線 <span class="hint">最快到站排最前 · 撳 ☆ 收藏</span></div>
+    <div id="stopRoutes"></div>
+  </section>
+
+  <!-- ============ 收藏 ============ -->
+  <section class="screen" id="screen-fav">
+    <div class="section-title" style="margin-top:4px">⭐ 我的收藏 <span class="hint" id="favHint">常用站點，一開即睇</span></div>
+    <div class="error-box" id="favError">
+      <div class="t">部分班次未能更新</div>
+      <div class="s">請檢查網絡連線，稍後會自動再試。</div>
+      <button id="favRetry">即時重試</button>
+    </div>
+    <div id="favList"></div>
+    <div class="empty" id="favEmpty">
+      <div class="icon">⭐</div>
+      <div class="t">未有收藏</div>
+      <div class="s">查路線或站點時，撳站旁邊嘅 <b>☆</b> 就加入到。<br>收藏會同時置頂喺首頁，開 app 即刻睇到班次。</div>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+<button class="update-toast" id="updateToast">有新版本，撳此更新</button>
+
+<nav>
+  <div class="nav-inner">
+    <button class="nav-btn active" data-tab="home">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 11 8.5-7.5L20.5 11"/><path d="M5.5 9.5V20h13V9.5"/></svg>
+      首頁
+    </button>
+    <button class="nav-btn" data-tab="nearby">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/></svg>
+      附近站
+    </button>
+    <button class="nav-btn" data-tab="fav">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>
+      收藏
+      <span class="nav-badge" id="favBadge">0</span>
+    </button>
+  </div>
+</nav>
+
+<script>
+"use strict";
+var API = "https://data.etabus.gov.hk/v1/transport/kmb";
+var REFRESH_SECS = 30;
+var POPULAR = ["1","1A","2","6","9","68X","69X","96R","260X","268B","269B","960"];
+
+var state = {
+  screen: "home",        // home | route | nearby | stop | fav
+  stack: [],             // previous screens for back
+  routes: null,
+  stops: null,
+  stopMap: null,
+  current: null,         // route record
+  routeStops: [],
+  routeEtas: {},         // seq -> [records]
+  currentStop: null,
+  favourites: [],        // {route,bound,service_type,stop,stopName,dest,etas,error}
+  recent: [],            // {kind:'route'|'stop', label, routeRec?, stop?}
+  nearbyList: null,      // [{stop,d}]
+  countdown: REFRESH_SECS,
+  lastUpdated: null,
+  searchToken: 0
+};
+
+/* ---------- persistence (PWA: survive reopen) ---------- */
+var LS_FAV = "kmb_favorites", LS_RECENT = "kmb_recent";
+function lsLoad(key){
+  try {
+    var raw = localStorage.getItem(key);
+    var arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+function lsSave(key, value){
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+}
+function saveFavourites(){
+  lsSave(LS_FAV, state.favourites.map(function(f){
+    return {route: f.route, bound: f.bound, service_type: f.service_type,
+            stop: f.stop, stopName: f.stopName, dest: f.dest};
+  }));
+}
+function saveRecent(){ lsSave(LS_RECENT, state.recent.slice(0, 8)); }
+state.favourites = lsLoad(LS_FAV).filter(function(f){
+  return f && f.route && f.bound && f.stop;
+}).map(function(f){
+  return {route: f.route, bound: f.bound, service_type: f.service_type == null ? "1" : f.service_type,
+          stop: f.stop, stopName: f.stopName || "", dest: f.dest || "", etas: null, error: false};
+});
+state.recent = lsLoad(LS_RECENT).filter(function(r){
+  return r && r.label && ((r.kind === "route" && r.routeRec && r.routeRec.route) ||
+                           (r.kind === "stop" && r.stop && r.stop.stop));
+}).slice(0, 8);
+
+/* ---------- helpers ---------- */
+function $(id){ return document.getElementById(id); }
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function fetchJSON(url){
+  var ctrl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function(){ ctrl.abort(); }, 15000) : null;
+  return fetch(url, ctrl ? {signal: ctrl.signal} : undefined)
+    .then(function(r){
+      if (timer) clearTimeout(timer);
+      if (!r.ok) throw new Error("伺服器回應 " + r.status);
+      return r.json();
+    })
+    .then(function(j){
+      if (!j || !("data" in j)) throw new Error("資料格式異常");
+      return j;
+    })
+    .catch(function(e){
+      if (timer) clearTimeout(timer);
+      if (e && e.name === "AbortError") throw new Error("連線逾時，請再試一次");
+      throw e;
+    });
+}
+function hkTime(date){
+  return new Intl.DateTimeFormat("zh-HK",{timeZone:"Asia/Hong_Kong",hour:"2-digit",minute:"2-digit",hour12:false}).format(date);
+}
+function etaMinutes(etaStr){
+  if (!etaStr) return null;
+  return Math.round((new Date(etaStr).getTime() - Date.now()) / 60000);
+}
+function boundWord(bound){ return bound === "O" ? "outbound" : "inbound"; }
+function sortRouteKey(r){
+  var m = /^(\D*)(\d+)(.*)$/.exec(r);
+  return m ? m[1] + ("0000" + m[2]).slice(-4) + m[3] : r;
+}
+var toastTimer = null;
+function toast(msg){
+  var t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2400);
+}
+function skeletonHTML(rows){
+  var html = "";
+  for (var i = 0; i < rows; i++){
+    html += '<div class="skel" aria-hidden="true"><div class="skel-bar w40"></div><div class="skel-bar w85"></div><div class="skel-bar w65"></div></div>';
+  }
+  return html;
+}
+
+/* Friendly wording when there is no bus */
+function noServiceText(records){
+  var rmk = "";
+  (records || []).forEach(function(r){ if (!rmk && r.rmk_tc) rmk = r.rmk_tc; });
+  if (rmk.indexOf("尾班") !== -1) return {big: "尾班車已開出", sub: "今日班次已完"};
+  if (rmk) return {big: rmk, sub: ""};
+  return {big: "暫時未有班次", sub: "可能未開車或已過尾班車"};
+}
+/* Big minutes block used in stop rows */
+function etaSideHTML(records){
+  var first = (records || [])[0];
+  if (first && first.eta){
+    var m = etaMinutes(first.eta);
+    var main = m <= 0
+      ? '<span class="mins word soon">即將到站</span>'
+      : '<span class="mins num' + (m <= 3 ? " soon" : "") + '">' + m + '</span><span class="unit">分鐘</span>';
+    return main +
+      '<div class="at num">' + hkTime(new Date(first.eta)) + ' 到站</div>' +
+      (first.rmk_tc ? '<div class="rmk">' + esc(first.rmk_tc) + '</div>' : '');
+  }
+  var ns = noServiceText(records);
+  return '<span class="mins none">' + esc(ns.big) + '</span>' +
+    (ns.sub ? '<div class="at">' + esc(ns.sub) + '</div>' : '');
+}
+function afterText(records){
+  var parts = (records || []).slice(1, 3).map(function(rec){
+    var m = etaMinutes(rec.eta);
+    if (m === null) return null;
+    return m <= 0 ? "即將到站" : m + " 分鐘";
+  }).filter(Boolean);
+  return parts.length ? "之後：" + parts.join(" · ") : "";
+}
+/* Three-cell ETA row for favourite cards */
+function etaRowHTML(records){
+  var labels = ["下一班", "再下一班", "第三班"];
+  var html = '<div class="eta-row">';
+  for (var i = 0; i < 3; i++){
+    var rec = (records || [])[i];
+    html += '<div class="eta-cell' + (i === 0 ? " next" : "") + '"><div class="label">' + labels[i] + '</div>';
+    if (rec && rec.eta){
+      var m = etaMinutes(rec.eta);
+      if (m <= 0) html += '<div class="big word soon">即將到站</div>';
+      else html += '<div class="big num' + (m <= 3 ? " soon" : "") + '">' + m + '<span class="unit"> 分鐘</span></div>';
+      html += '<div class="at num">' + hkTime(new Date(rec.eta)) + ' 到站</div>';
+      if (rec.rmk_tc) html += '<div class="rmk">' + esc(rec.rmk_tc) + '</div>';
+    } else if (i === 0){
+      var ns = noServiceText(records);
+      html += '<div class="big none">' + esc(ns.big) + (ns.sub ? '<br><span style="font-size:13px;font-weight:600">' + esc(ns.sub) + '</span>' : '') + '</div>';
+    } else {
+      html += '<div class="big none">—</div>';
+    }
+    html += "</div>";
+  }
+  return html + "</div>";
+}
+
+/* ---------- clock ---------- */
+function tickClock(){
+  var now = new Date();
+  $("clockTime").textContent = hkTime(now);
+  $("clockDate").textContent = new Intl.DateTimeFormat("zh-HK",{
+    timeZone:"Asia/Hong_Kong", month:"long", day:"numeric", weekday:"short"
+  }).format(now) + " · 香港時間";
+}
+
+/* ---------- data ---------- */
+function loadRoutes(){
+  if (state.routes) return Promise.resolve(state.routes);
+  return fetchJSON(API + "/route/").then(function(j){ state.routes = j.data; return state.routes; });
+}
+function loadStops(){
+  if (state.stops) return Promise.resolve(state.stops);
+  return fetchJSON(API + "/stop/").then(function(j){
+    state.stops = j.data;
+    state.stopMap = {};
+    j.data.forEach(function(s){ state.stopMap[s.stop] = s; });
+    return state.stops;
+  });
+}
+
+/* ---------- navigation (clear back path) ---------- */
+var SCREEN_LABEL = {home: "返回首頁", nearby: "返回附近站", fav: "返回收藏", route: "返回路線", stop: "返回站點"};
+function show(screen){
+  state.screen = screen;
+  ["home","route","nearby","stop","fav"].forEach(function(s){
+    $("screen-" + s).classList.toggle("active", s === screen);
+  });
+  var tab = (screen === "route") ? "home" : (screen === "stop" ? (state.stack.indexOf("nearby") !== -1 ? "nearby" : "home") : screen);
+  document.querySelectorAll(".nav-btn").forEach(function(b){
+    b.classList.toggle("active", b.getAttribute("data-tab") === tab);
+  });
+  var prev = state.stack[state.stack.length - 1];
+  document.querySelectorAll(".back-label").forEach(function(el){
+    el.textContent = SCREEN_LABEL[prev] || "返回首頁";
+  });
+  state.countdown = REFRESH_SECS;
+  window.scrollTo(0, 0);
+}
+function go(screen){
+  if (state.screen !== screen) state.stack.push(state.screen);
+  show(screen);
+}
+function goBack(){
+  var prev = state.stack.pop() || "home";
+  show(prev);
+  if (prev === "home") refreshFavourites();
+  if (prev === "stop" && state.currentStop) refreshStopEtas(false);
+  if (prev === "route" && state.current) refreshRouteEtas(false);
+}
+document.querySelectorAll("[data-back]").forEach(function(b){
+  b.addEventListener("click", goBack);
+});
+document.querySelectorAll(".nav-btn").forEach(function(btn){
+  btn.addEventListener("click", function(){
+    state.stack = [];
+    show(btn.getAttribute("data-tab"));
+    if (state.screen === "fav" || state.screen === "home") refreshFavourites();
+  });
+});
+
+/* ---------- recent searches ---------- */
+function addRecent(item){
+  state.recent = state.recent.filter(function(r){ return r.label !== item.label; });
+  state.recent.unshift(item);
+  state.recent = state.recent.slice(0, 8);
+  saveRecent();
+  renderRecent();
+}
+function renderRecent(){
+  $("recentWrap").style.display = state.recent.length ? "block" : "none";
+  $("recentChips").innerHTML = state.recent.map(function(r, i){
+    if (r.kind === "route"){
+      return '<button class="chip" data-recent="' + i + '"><span class="badge-mini num">' +
+        esc(r.routeRec.route) + '</span>往 ' + esc(r.routeRec.dest_tc) + '</button>';
+    }
+    return '<button class="chip" data-recent="' + i + '">📍 ' + esc(r.stop.name_tc) + '</button>';
+  }).join("");
+  $("recentChips").querySelectorAll("[data-recent]").forEach(function(el){
+    el.addEventListener("click", function(){
+      var r = state.recent[Number(el.getAttribute("data-recent"))];
+      if (!r) return;
+      if (r.kind === "route") openRoute(r.routeRec);
+      else openStop(r.stop);
+    });
+  });
+}
+$("recentClear").addEventListener("click", function(){
+  state.recent = [];
+  saveRecent();
+  renderRecent();
+  toast("已清除最近搜尋");
+});
+
+/* ---------- favourites ---------- */
+function isFav(route, bound, serviceType, stop){
+  return state.favourites.some(function(f){
+    return f.route === route && f.bound === bound &&
+           String(f.service_type) === String(serviceType) && f.stop === stop;
+  });
+}
+function toggleFavourite(fav){
+  var i = state.favourites.findIndex(function(f){
+    return f.route === fav.route && f.bound === fav.bound &&
+           String(f.service_type) === String(fav.service_type) && f.stop === fav.stop;
+  });
+  if (i >= 0){
+    state.favourites.splice(i, 1);
+    toast("已移除收藏");
+  } else {
+    state.favourites.push(Object.assign({}, fav, {etas: null, error: false}));
+    toast("⭐ 已收藏，班次置頂喺首頁");
+    refreshFavourites();
+  }
+  saveFavourites();
+  renderFavourites();
+  if (state.screen === "route" && state.routeStops.length) renderDetailStops();
+  if (state.screen === "stop") refreshStopEtas(false);
+}
+function favCardHTML(f, i){
+  return '<div class="fav-card">' +
+    '<div class="fav-top">' +
+      '<span class="route-badge num">' + esc(f.route) + '</span>' +
+      '<button class="fav-info" data-fav-open="' + i + '" aria-label="睇全線站點">' +
+        '<span class="stop">' + esc(f.stopName) + '</span>' +
+        '<span class="to">往 ' + esc(f.dest) +
+          (String(f.service_type) !== "1" ? '<span class="tag">特別班次</span>' : '') +
+          ' · 撳睇全線 ›</span>' +
+      '</button>' +
+      '<button class="fav-remove" data-fav-remove="' + i + '" aria-label="移除收藏">✕</button>' +
+    '</div>' +
+    (f.etas ? etaRowHTML(f.etas)
+            : '<div class="eta-row"><div class="eta-cell next"><div class="label">下一班</div>' +
+              '<div class="big none">' + (f.error ? "更新失敗，稍後自動再試" : "載入班次中…") + '</div></div></div>') +
+  '</div>';
+}
+function bindFavCards(container){
+  container.querySelectorAll("[data-fav-remove]").forEach(function(el){
+    el.addEventListener("click", function(){
+      var f = state.favourites[Number(el.getAttribute("data-fav-remove"))];
+      if (f) toggleFavourite(f);
+    });
+  });
+  container.querySelectorAll("[data-fav-open]").forEach(function(el){
+    el.addEventListener("click", function(){
+      var f = state.favourites[Number(el.getAttribute("data-fav-open"))];
+      if (!f) return;
+      loadRoutes().then(function(){
+        var rec = (state.routes || []).filter(function(r){
+          return r.route === f.route && r.bound === f.bound && String(r.service_type) === String(f.service_type);
+        })[0];
+        if (rec) openRoute(rec);
+        else toast("搵唔到呢條路線資料");
+      });
+    });
+  });
+}
+function renderFavourites(){
+  var n = state.favourites.length;
+  $("favBadge").textContent = n;
+  $("favBadge").classList.toggle("show", n > 0);
+  $("favHomeEmpty").style.display = n ? "none" : "flex";
+  $("favHomeHint").textContent = n ? "一開即睇 · 每 30 秒自動更新" : "";
+  $("favEmpty").style.display = n ? "none" : "block";
+  $("favHint").textContent = n ? n + " 個常用站點 · 每 30 秒自動更新" : "常用站點，一開即睇";
+  var html = state.favourites.map(favCardHTML).join("");
+  $("favHomeList").innerHTML = html;
+  $("favList").innerHTML = html;
+  bindFavCards($("favHomeList"));
+  bindFavCards($("favList"));
+}
+function refreshFavourites(){
+  if (!state.favourites.length) return Promise.resolve();
+  var anyError = false;
+  return Promise.all(state.favourites.map(function(f){
+    return fetchJSON(API + "/eta/" + f.stop + "/" + encodeURIComponent(f.route) + "/" + f.service_type)
+      .then(function(j){
+        f.etas = j.data.filter(function(rec){ return rec.dir === f.bound; })
+                       .sort(function(a, b){ return a.eta_seq - b.eta_seq; });
+        f.error = false;
+      })
+      .catch(function(){ f.error = true; anyError = true; });
+  })).then(function(){
+    state.lastUpdated = new Date();
+    state.countdown = REFRESH_SECS;
+    $("favError").classList.toggle("show", anyError);
+    renderFavourites();
+    updateUpdatedLabels();
+  });
+}
+$("favRetry").addEventListener("click", refreshFavourites);
+
+/* ---------- home: popular ---------- */
+function renderPopular(){
+  $("popularGrid").innerHTML = POPULAR.map(function(r){
+    return '<button class="pop-tile num" data-pop="' + r + '">' + r + '</button>';
+  }).join("");
+  $("popularGrid").querySelectorAll("[data-pop]").forEach(function(el){
+    el.addEventListener("click", function(){
+      $("searchInput").value = el.getAttribute("data-pop");
+      onSearchInput();
+      window.scrollTo(0, 0);
+    });
+  });
+}
+
+/* ---------- mixed search: routes + stops ---------- */
+function routeCardHTML(r, idx){
+  return '<button class="route-card" data-route-idx="' + idx + '">' +
+    '<span class="route-badge num">' + esc(r.route) + '</span>' +
+    '<span class="route-dir">' +
+      '<span class="to">往 ' + esc(r.dest_tc) +
+        (String(r.service_type) !== "1" ? '<span class="tag">特別班次</span>' : '') + '</span>' +
+      '<span class="from">由 ' + esc(r.orig_tc) + ' 開出</span>' +
+    '</span><span class="chev">›</span></button>';
+}
+function stopCardHTML(stop, distMeters, idx){
+  var dist = "";
+  if (distMeters != null){
+    dist = distMeters < 1000
+      ? '<span class="dist"><span class="d num">' + Math.round(distMeters) + '</span><span class="u"> 米</span></span>'
+      : '<span class="dist"><span class="d num">' + (distMeters / 1000).toFixed(1) + '</span><span class="u"> 公里</span></span>';
+  }
+  return '<button class="stop-card" data-stop-idx="' + idx + '">' +
+    '<span class="pin"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.6-7-11a7 7 0 1 1 14 0c0 5.4-7 11-7 11z"/><circle cx="12" cy="10" r="2.8"/></svg></span>' +
+    '<span class="info"><span class="name">' + esc(stop.name_tc) + '</span>' +
+    '<span class="en">' + esc(stop.name_en) + '</span></span>' +
+    dist + '<span class="chev">›</span></button>';
+}
+function renderSearch(){
+  var q = $("searchInput").value.trim();
+  var token = ++state.searchToken;
+  if (!q){
+    $("searchResults").style.display = "none";
+    $("searchResults").innerHTML = "";
+    $("homeSections").style.display = "block";
+    $("searchHint").textContent = "例如輸入「68X」查路線，或「旺角」查巴士站";
+    updateKeypad("");
+    return;
+  }
+  $("homeSections").style.display = "none";
+  $("searchResults").style.display = "block";
+  $("searchHint").textContent = "撳「清除」返首頁";
+  updateKeypad(q.toUpperCase());
+
+  if (!state.routes && !state.stops){
+    $("searchResults").innerHTML = '<div class="section-title">搜尋緊…</div>' + skeletonHTML(3);
+  }
+  Promise.allSettled([loadRoutes(), loadStops()]).then(function(){
+    if (token !== state.searchToken) return;
+    if ($("searchInput").value.trim() !== q) return;
+    var qu = q.toUpperCase(), ql = q.toLowerCase();
+    var isRouteLike = /^[A-Za-z0-9]+$/.test(q);
+
+    var routeMatches = [];
+    if (state.routes && isRouteLike){
+      routeMatches = state.routes.filter(function(r){ return r.route.indexOf(qu) === 0; });
+      routeMatches.sort(function(a, b){
+        var ea = a.route === qu ? 0 : 1, eb = b.route === qu ? 0 : 1;
+        if (ea !== eb) return ea - eb;
+        var ka = sortRouteKey(a.route), kb = sortRouteKey(b.route);
+        if (ka !== kb) return ka < kb ? -1 : 1;
+        if (String(a.service_type) !== String(b.service_type)) return String(a.service_type) < String(b.service_type) ? -1 : 1;
+        return a.bound < b.bound ? -1 : 1;
+      });
+    }
+    var stopMatches = [];
+    if (state.stops){
+      stopMatches = state.stops.filter(function(s){
+        return s.name_tc.indexOf(q) !== -1 || s.name_en.toLowerCase().indexOf(ql) !== -1;
+      });
+      stopMatches.sort(function(a, b){
+        var ea = a.name_tc.indexOf(q) === 0 ? 0 : 1, eb = b.name_tc.indexOf(q) === 0 ? 0 : 1;
+        if (ea !== eb) return ea - eb;
+        return a.name_tc.length - b.name_tc.length;
+      });
+    }
+
+    if (!routeMatches.length && !stopMatches.length){
+      $("searchResults").innerHTML =
+        '<div class="empty" style="margin-top:18px"><div class="icon">🚌</div>' +
+        '<div class="t">搵唔到「' + esc(q) + '」</div>' +
+        '<div class="s">試下輸入路線號碼（例如 68X）<br>或者站名其中幾個字（例如 旺角、沙田）。</div></div>';
+      return;
+    }
+
+    var shownRoutes = routeMatches.slice(0, 30);
+    var shownStops = stopMatches.slice(0, 20);
+    var routesHTML = shownRoutes.length
+      ? '<div class="section-title">🚌 路線 <span class="hint">揀方向睇沿途班次</span></div>' +
+        '<div class="results-grid">' + shownRoutes.map(routeCardHTML).join("") + '</div>' +
+        (routeMatches.length > 30 ? '<p class="note">仲有更多路線，輸入多啲字可以收窄。</p>' : '')
+      : "";
+    var stopsHTML = shownStops.length
+      ? '<div class="section-title">📍 巴士站 <span class="hint">撳站睇所有路線班次</span></div>' +
+        '<div class="results-grid">' + shownStops.map(function(s, i){ return stopCardHTML(s, null, i); }).join("") + '</div>' +
+        (stopMatches.length > 20 ? '<p class="note">仲有更多站，輸入多啲字可以收窄。</p>' : '')
+      : "";
+    /* Route-like query: routes first. Chinese query: stops first. */
+    $("searchResults").innerHTML = isRouteLike ? routesHTML + stopsHTML : stopsHTML + routesHTML;
+
+    $("searchResults").querySelectorAll("[data-route-idx]").forEach(function(el){
+      el.addEventListener("click", function(){
+        openRoute(shownRoutes[Number(el.getAttribute("data-route-idx"))]);
+      });
+    });
+    $("searchResults").querySelectorAll("[data-stop-idx]").forEach(function(el){
+      el.addEventListener("click", function(){
+        openStop(shownStops[Number(el.getAttribute("data-stop-idx"))]);
+      });
+    });
+  });
+}
+var searchTimer = null;
+function onSearchInput(){
+  $("searchClear").classList.toggle("show", !!$("searchInput").value.trim());
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(renderSearch, 180);
+}
+$("searchInput").addEventListener("input", onSearchInput);
+$("searchClear").addEventListener("click", function(){
+  $("searchInput").value = "";
+  $("searchClear").classList.remove("show");
+  renderSearch();
+  refreshFavourites();
+});
+
+/* keypad: only keys that can continue a real route number stay lit */
+function buildKeypad(){
+  var html = "";
+  ["1","2","3","4","5","6","7","8","9","0"].forEach(function(d){
+    html += '<button class="key num" data-key="' + d + '">' + d + '</button>';
+  });
+  html += '<button class="key wide" data-key="CLEAR">清除</button>';
+  html += '<button class="key wide" data-key="BACK">⌫ 刪除</button>';
+  $("digitKeys").innerHTML = html;
+  $("letterKeys").innerHTML = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(function(l){
+    return '<button class="key" data-key="' + l + '">' + l + '</button>';
+  }).join("");
+  document.querySelectorAll("#keypad .key").forEach(function(k){
+    k.addEventListener("click", function(){
+      var key = k.getAttribute("data-key");
+      var input = $("searchInput");
+      if (key === "CLEAR") input.value = "";
+      else if (key === "BACK") input.value = input.value.slice(0, -1);
+      else input.value = (input.value + key).toUpperCase();
+      onSearchInput();
+    });
+  });
+}
+function updateKeypad(q){
+  var nextChars = {};
+  if (state.routes && /^[A-Z0-9]*$/.test(q)){
+    state.routes.forEach(function(r){
+      if (r.route.indexOf(q) === 0 && r.route.length > q.length) nextChars[r.route.charAt(q.length)] = true;
+    });
+  }
+  document.querySelectorAll("#keypad .key").forEach(function(k){
+    var key = k.getAttribute("data-key");
+    if (key === "CLEAR" || key === "BACK"){ k.disabled = !q; return; }
+    k.disabled = state.routes ? !nextChars[key] : false;
+  });
+}
+$("keypadToggle").addEventListener("click", function(){
+  var open = $("keypad").classList.toggle("open");
+  $("keypadToggle").setAttribute("aria-expanded", open);
+  $("keypadToggle").textContent = open ? "⌨ 收起路線鍵盤" : "⌨ 用路線鍵盤輸入";
+  if (open) loadRoutes().then(function(){ updateKeypad($("searchInput").value.trim().toUpperCase()); });
+});
+
+/* ---------- route detail ---------- */
+function openRoute(routeRec){
+  state.current = routeRec;
+  addRecent({kind: "route", label: routeRec.route + " 往 " + routeRec.dest_tc, routeRec: routeRec});
+  go("route");
+  renderDetailHead();
+  loadRouteDetail();
+}
+function routeVariants(routeNo){
+  return (state.routes || []).filter(function(r){ return r.route === routeNo; });
+}
+function renderDetailHead(){
+  var r = state.current;
+  $("detailRouteNo").textContent = r.route;
+  $("detailTo").innerHTML = "往 " + esc(r.dest_tc) +
+    (String(r.service_type) !== "1" ? '<span class="tag">特別班次</span>' : '');
+  $("detailFrom").textContent = "由 " + r.orig_tc + " 開出";
+  var hasReverse = routeVariants(r.route).some(function(v){
+    return v.bound !== r.bound && String(v.service_type) === String(r.service_type);
+  });
+  $("swapDir").style.display = hasReverse ? "flex" : "none";
+}
+$("swapDir").addEventListener("click", function(){
+  var r = state.current;
+  var rev = routeVariants(r.route).filter(function(v){
+    return v.bound !== r.bound && String(v.service_type) === String(r.service_type);
+  })[0];
+  if (rev){
+    state.current = rev;
+    addRecent({kind: "route", label: rev.route + " 往 " + rev.dest_tc, routeRec: rev});
+    renderDetailHead();
+    loadRouteDetail();
+    toast("已轉方向：往 " + rev.dest_tc);
+  }
+});
+function loadRouteDetail(){
+  var r = state.current;
+  $("detailError").classList.remove("show");
+  $("detailStops").innerHTML = skeletonHTML(5);
+  setUpdatedText("載入班次中…");
+  Promise.all([
+    loadStops(),
+    fetchJSON(API + "/route-stop/" + encodeURIComponent(r.route) + "/" + boundWord(r.bound) + "/" + r.service_type)
+  ]).then(function(res){
+    if (state.current !== r) return;
+    state.routeStops = res[1].data.slice().sort(function(a, b){ return Number(a.seq) - Number(b.seq); });
+    return refreshRouteEtas(true);
+  }).catch(function(e){
+    if (state.current !== r) return;
+    $("detailStops").innerHTML = "";
+    showDetailError(e);
+  });
+}
+function showDetailError(e){
+  $("detailErrorMsg").textContent = "未能連線九巴（" + e.message + "）。請檢查網絡後撳重試。";
+  $("detailError").classList.add("show");
+  setUpdatedText("更新失敗");
+}
+function refreshRouteEtas(first){
+  var r = state.current;
+  if (!r) return Promise.resolve();
+  setRefreshing(true);
+  return fetchJSON(API + "/route-eta/" + encodeURIComponent(r.route) + "/" + r.service_type)
+    .then(function(j){
+      if (state.current !== r) return;
+      var map = {};
+      j.data.forEach(function(rec){
+        if (rec.dir !== r.bound) return;
+        var k = String(rec.seq);
+        if (!map[k]) map[k] = [];
+        map[k].push(rec);
+      });
+      Object.keys(map).forEach(function(k){ map[k].sort(function(a, b){ return a.eta_seq - b.eta_seq; }); });
+      state.routeEtas = map;
+      state.lastUpdated = new Date();
+      state.countdown = REFRESH_SECS;
+      $("detailError").classList.remove("show");
+      renderDetailStops();
+      updateUpdatedLabels();
+    })
+    .catch(function(e){
+      if (state.current !== r) return;
+      if (first) $("detailStops").innerHTML = "";
+      showDetailError(e);
+    })
+    .then(function(){ setRefreshing(false); });
+}
+function renderDetailStops(){
+  var r = state.current;
+  if (!state.routeStops.length){
+    $("detailStops").innerHTML = '<div class="empty"><div class="icon">🚏</div><div class="t">呢個方向暫時未有站點資料</div><div class="s">試下撳「轉方向」，或者揀其他路線。</div></div>';
+    return;
+  }
+  var html = '<div class="stop-list">';
+  state.routeStops.forEach(function(rs, idx){
+    var stop = (state.stopMap && state.stopMap[rs.stop]) || {name_tc: rs.stop, name_en: ""};
+    var records = state.routeEtas[String(rs.seq)] || [];
+    var terminus = idx === 0 || idx === state.routeStops.length - 1;
+    var fav = isFav(r.route, r.bound, r.service_type, rs.stop);
+    var after = afterText(records);
+    html += '<div class="stop-row' + (terminus ? " terminus" : "") + '">' +
+      '<span class="stop-seq num">' + rs.seq + '</span>' +
+      '<span class="stop-name">' + esc(stop.name_tc) +
+        (stop.name_en ? '<span class="en">' + esc(stop.name_en) + '</span>' : '') +
+        (after ? '<span class="after">' + after + '</span>' : '') +
+      '</span>' +
+      '<span class="stop-eta">' + etaSideHTML(records) + '</span>' +
+      '<button class="star-btn' + (fav ? " on" : "") + '" data-star-seq="' + rs.seq + '" ' +
+        'aria-label="' + (fav ? "移除收藏 " : "收藏 ") + esc(stop.name_tc) + '">' + (fav ? "★" : "☆") + '</button>' +
+    '</div>';
+  });
+  html += "</div>";
+  $("detailStops").innerHTML = html;
+  $("detailStops").querySelectorAll("[data-star-seq]").forEach(function(el){
+    el.addEventListener("click", function(){
+      var seq = el.getAttribute("data-star-seq");
+      var rs = state.routeStops.filter(function(s){ return String(s.seq) === String(seq); })[0];
+      var stop = state.stopMap && state.stopMap[rs.stop];
+      toggleFavourite({
+        route: r.route, bound: r.bound, service_type: String(r.service_type),
+        stop: rs.stop, stopName: stop ? stop.name_tc : rs.stop, dest: r.dest_tc
+      });
+    });
+  });
+}
+$("detailRetry").addEventListener("click", function(){
+  if (state.routeStops.length) refreshRouteEtas(false); else loadRouteDetail();
+});
+
+/* ---------- nearby (one tap, home + tab share result) ---------- */
+function haversine(lat1, lon1, lat2, lon2){
+  var R = 6371000, rad = Math.PI / 180;
+  var dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+  var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+function renderNearby(){
+  if (!state.nearbyList) return;
+  var home = state.nearbyList.slice(0, 8);
+  $("homeNearby").innerHTML =
+    '<div class="results-grid">' + home.map(function(n, i){ return stopCardHTML(n.stop, n.d, i); }).join("") + '</div>' +
+    (state.nearbyList.length > 8
+      ? '<button class="keypad-toggle" id="nearbyMore" style="width:100%;min-height:54px;font-size:16px">睇晒附近 ' + state.nearbyList.length + ' 個站 ›</button>'
+      : '');
+  bindNearbyCards($("homeNearby"), home);
+  var more = $("nearbyMore");
+  if (more) more.addEventListener("click", function(){ state.stack = []; show("nearby"); });
+
+  $("nearbyTitle").style.display = "flex";
+  $("nearbyEmpty").style.display = "none";
+  $("nearbyResults").innerHTML = '<div class="results-grid">' +
+    state.nearbyList.map(function(n, i){ return stopCardHTML(n.stop, n.d, i); }).join("") + '</div>';
+  bindNearbyCards($("nearbyResults"), state.nearbyList);
+}
+function bindNearbyCards(container, list){
+  container.querySelectorAll("[data-stop-idx]").forEach(function(el){
+    el.addEventListener("click", function(){
+      var n = list[Number(el.getAttribute("data-stop-idx"))];
+      if (n) openStop(n.stop);
+    });
+  });
+}
+function showNearbyError(title, msg){
+  $("nearbyErrorTitle").textContent = title;
+  $("nearbyErrorMsg").textContent = msg;
+  $("nearbyError").classList.add("show");
+  if (state.screen === "home") toast(title + "，可以改用搜尋站名");
+}
+function locate(){
+  $("nearbyError").classList.remove("show");
+  if (!("geolocation" in navigator)){
+    showNearbyError("呢部裝置唔支援定位", "你可以返首頁搜尋站名，一樣睇到實時班次。");
+    return;
+  }
+  var btns = [$("locateBtn"), $("locateBtnHome")];
+  btns.forEach(function(b){ b.disabled = true; });
+  $("locateLabel").textContent = "定位緊…";
+  $("locateLabelHome").textContent = "定位緊…";
+  if (!state.nearbyList){
+    $("homeNearby").innerHTML = skeletonHTML(2);
+    $("nearbyResults").innerHTML = skeletonHTML(3);
+    $("nearbyEmpty").style.display = "none";
+  }
+  navigator.geolocation.getCurrentPosition(function(pos){
+    loadStops().then(function(stops){
+      var lat = pos.coords.latitude, lon = pos.coords.longitude;
+      state.nearbyList = stops.map(function(s){
+        return {stop: s, d: haversine(lat, lon, parseFloat(s.lat), parseFloat(s.long))};
+      }).sort(function(a, b){ return a.d - b.d; }).slice(0, 20);
+      renderNearby();
+      toast("搵到附近 " + state.nearbyList.length + " 個站，撳站睇班次");
+    }).catch(function(e){
+      $("homeNearby").innerHTML = "";
+      $("nearbyResults").innerHTML = "";
+      $("nearbyEmpty").style.display = "block";
+      showNearbyError("未能載入站點資料", "連線九巴失敗（" + e.message + "），請檢查網絡後重試。");
+    }).then(function(){
+      btns.forEach(function(b){ b.disabled = false; });
+      $("locateLabel").textContent = "重新定位搵附近站";
+      $("locateLabelHome").textContent = "重新定位搵附近站";
+    });
+  }, function(err){
+    btns.forEach(function(b){ b.disabled = false; });
+    $("locateLabel").textContent = "一撳搵我附近嘅站";
+    $("locateLabelHome").textContent = "一撳搵我附近嘅站";
+    if (!state.nearbyList){
+      $("homeNearby").innerHTML = "";
+      $("nearbyResults").innerHTML = "";
+      $("nearbyEmpty").style.display = "block";
+    }
+    showNearbyError("未能取得位置", err && err.code === 1
+      ? "你未授權定位。可以喺瀏覽器設定開啟定位權限，或者返首頁搜尋站名。"
+      : "暫時攞唔到你嘅位置，請再試一次，或者返首頁搜尋站名。");
+  }, {enableHighAccuracy: true, timeout: 12000, maximumAge: 60000});
+}
+$("locateBtn").addEventListener("click", locate);
+$("locateBtnHome").addEventListener("click", locate);
+$("nearbyRetry").addEventListener("click", locate);
+
+/* ---------- stop detail ---------- */
+function openStop(stop){
+  state.currentStop = stop;
+  addRecent({kind: "stop", label: stop.name_tc, stop: stop});
+  go("stop");
+  $("stopDetailName").textContent = stop.name_tc;
+  $("stopDetailEn").textContent = stop.name_en;
+  refreshStopEtas(true);
+}
+function refreshStopEtas(first){
+  var stop = state.currentStop;
+  if (!stop) return Promise.resolve();
+  if (first){
+    $("stopRoutes").innerHTML = skeletonHTML(4);
+    setUpdatedText("載入班次中…");
+  }
+  setRefreshing(true);
+  return fetchJSON(API + "/stop-eta/" + stop.stop)
+    .then(function(j){
+      if (state.currentStop !== stop) return;
+      var groups = {};
+      j.data.forEach(function(rec){
+        var key = rec.route + "|" + rec.dir + "|" + rec.service_type;
+        if (!groups[key]) groups[key] = [];
+        groups[key].push(rec);
+      });
+      var rows = Object.keys(groups).map(function(k){
+        var recs = groups[k].sort(function(a, b){ return a.eta_seq - b.eta_seq; });
+        return {first: recs[0], recs: recs};
+      }).sort(function(a, b){
+        var ea = a.first.eta ? new Date(a.first.eta).getTime() : Infinity;
+        var eb = b.first.eta ? new Date(b.first.eta).getTime() : Infinity;
+        if (ea !== eb) return ea - eb;
+        return sortRouteKey(a.first.route) < sortRouteKey(b.first.route) ? -1 : 1;
+      });
+      state.lastUpdated = new Date();
+      state.countdown = REFRESH_SECS;
+      $("stopError").classList.remove("show");
+      if (!rows.length){
+        $("stopRoutes").innerHTML = '<div class="empty"><div class="icon">🚌</div><div class="t">呢個站暫時未有班次</div><div class="s">可能已過尾班車，或者未開車。稍後會自動再更新。</div></div>';
+      } else {
+        $("stopRoutes").innerHTML = rows.map(function(row, i){
+          var f = row.first;
+          var fav = isFav(f.route, f.dir, f.service_type, stop.stop);
+          var after = afterText(row.recs);
+          return '<div class="stop-route-row">' +
+            '<span class="route-badge small num">' + esc(f.route) + '</span>' +
+            '<button class="dir" data-route-row="' + i + '" aria-label="睇 ' + esc(f.route) + ' 全線站點">' +
+              '<span class="to">往 ' + esc(f.dest_tc) +
+                (String(f.service_type) !== "1" ? '<span class="tag">特別班次</span>' : '') + '</span>' +
+              (after ? '<span class="after">' + after + '</span>' : '<span class="after">撳睇全線站點 ›</span>') +
+            '</button>' +
+            '<span class="stop-eta">' + etaSideHTML(row.recs) + '</span>' +
+            '<button class="star-btn' + (fav ? " on" : "") + '" data-star-row="' + i + '" ' +
+              'aria-label="' + (fav ? "移除收藏 " : "收藏 ") + esc(f.route) + '">' + (fav ? "★" : "☆") + '</button>' +
+          '</div>';
+        }).join("");
+        $("stopRoutes").querySelectorAll("[data-star-row]").forEach(function(el){
+          el.addEventListener("click", function(){
+            var f = rows[Number(el.getAttribute("data-star-row"))].first;
+            toggleFavourite({
+              route: f.route, bound: f.dir, service_type: String(f.service_type),
+              stop: stop.stop, stopName: stop.name_tc, dest: f.dest_tc
+            });
+          });
+        });
+        $("stopRoutes").querySelectorAll("[data-route-row]").forEach(function(el){
+          el.addEventListener("click", function(){
+            var f = rows[Number(el.getAttribute("data-route-row"))].first;
+            loadRoutes().then(function(){
+              var rec = (state.routes || []).filter(function(r){
+                return r.route === f.route && r.bound === f.dir && String(r.service_type) === String(f.service_type);
+              })[0];
+              if (rec) openRoute(rec);
+              else toast("搵唔到呢條路線資料");
+            });
+          });
+        });
+      }
+      updateUpdatedLabels();
+    })
+    .catch(function(e){
+      if (state.currentStop !== stop) return;
+      if (first) $("stopRoutes").innerHTML = "";
+      $("stopErrorMsg").textContent = "未能連線九巴（" + e.message + "）。請檢查網絡後撳重試。";
+      $("stopError").classList.add("show");
+      setUpdatedText("更新失敗");
+    })
+    .then(function(){ setRefreshing(false); });
+}
+$("stopRetry").addEventListener("click", function(){ refreshStopEtas(false); });
+
+/* ---------- refresh plumbing ---------- */
+function setUpdatedText(text){
+  document.querySelectorAll(".updated-label").forEach(function(el){ el.textContent = text; });
+}
+function updateUpdatedLabels(){
+  if (!state.lastUpdated) return;
+  setUpdatedText("更新於 " + hkTime(state.lastUpdated) + " · " + state.countdown + " 秒後自動更新");
+}
+function setRefreshing(on){
+  document.querySelectorAll("[data-refresh]").forEach(function(b){
+    b.classList.toggle("spinning", on);
+  });
+}
+function refreshCurrent(){
+  if (state.screen === "route") return refreshRouteEtas(false);
+  if (state.screen === "stop") return refreshStopEtas(false);
+  return refreshFavourites();
+}
+document.querySelectorAll("[data-refresh]").forEach(function(b){
+  b.addEventListener("click", refreshCurrent);
+});
+function needsRefresh(){
+  if (document.hidden) return false;
+  if (state.screen === "route" && state.current) return "route";
+  if (state.screen === "stop" && state.currentStop) return "stop";
+  if ((state.screen === "home" || state.screen === "fav") && state.favourites.length) return "fav";
+  return false;
+}
+setInterval(function(){
+  tickClock();
+  var need = needsRefresh();
+  var pct = Math.max(0, state.countdown / REFRESH_SECS * 100);
+  document.querySelectorAll(".countdown-fill").forEach(function(el){ el.style.width = pct + "%"; });
+  if (!need) return;
+  state.countdown -= 1;
+  if (state.countdown <= 0){
+    state.countdown = REFRESH_SECS;
+    refreshCurrent();
+  } else {
+    updateUpdatedLabels();
+  }
+}, 1000);
+
+/* ---------- init ---------- */
+function initData(){
+  $("homeError").classList.remove("show");
+  loadRoutes().then(function(){
+    updateKeypad($("searchInput").value.trim().toUpperCase());
+    if ($("searchInput").value.trim()) renderSearch();
+  }).catch(function(e){
+    $("homeErrorMsg").textContent = "未能連線九巴（" + e.message + "）。請檢查網絡後撳重新載入。";
+    $("homeError").classList.add("show");
+  });
+  loadStops().then(function(){
+    if ($("searchInput").value.trim()) renderSearch();
+  }).catch(function(){ /* stop search will retry on demand */ });
+}
+$("homeRetry").addEventListener("click", initData);
+
+buildKeypad();
+tickClock();
+renderPopular();
+renderFavourites();
+renderRecent();
+if (state.favourites.length) refreshFavourites();
+updateKeypad("");
+initData();
+</script>
+<script>
+(function(){
+  "use strict";
+  var hint = document.getElementById("installHint");
+  var standalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  if (standalone && hint) hint.style.display = "none";
+
+  var deferredPrompt = null;
+  var installBtn = document.getElementById("installBtn");
+  window.addEventListener("beforeinstallprompt", function(e){
+    e.preventDefault();
+    deferredPrompt = e;
+    if (installBtn) installBtn.style.display = "inline-block";
+  });
+  if (installBtn) installBtn.addEventListener("click", function(){
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(function(){ deferredPrompt = null; installBtn.style.display = "none"; });
+  });
+  window.addEventListener("appinstalled", function(){
+    if (hint) hint.style.display = "none";
+  });
+
+  if (!("serviceWorker" in navigator)) return;
+  var updateToast = document.getElementById("updateToast");
+  var waitingWorker = null, reloading = false;
+  function showUpdate(worker){
+    waitingWorker = worker;
+    if (updateToast) updateToast.classList.add("show");
+  }
+  if (updateToast) updateToast.addEventListener("click", function(){
+    updateToast.classList.remove("show");
+    if (waitingWorker) waitingWorker.postMessage({type: "SKIP_WAITING"});
+  });
+  navigator.serviceWorker.addEventListener("controllerchange", function(){
+    if (reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).then(function(reg){
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
+      reg.addEventListener("updatefound", function(){
+        var worker = reg.installing;
+        if (!worker) return;
+        worker.addEventListener("statechange", function(){
+          if (worker.state === "installed" && navigator.serviceWorker.controller) showUpdate(worker);
+        });
+      });
+      function checkUpdate(){ reg.update().catch(function(){}); }
+      document.addEventListener("visibilitychange", function(){
+        if (!document.hidden) checkUpdate();
+      });
+      window.addEventListener("online", checkUpdate);
+      setInterval(checkUpdate, 30 * 60 * 1000);
+    }).catch(function(){ /* offline shell unavailable; app still works online */ });
+  });
+})();
+</script>
+</body>
+</html>
