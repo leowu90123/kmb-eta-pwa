@@ -3,7 +3,7 @@
 // installed (home-screen) app; icons are cache-first; the app shell falls
 // back to cache when offline. Live ETA data from data.etabus.gov.hk is
 // NEVER cached — it always goes to the network.
-const CACHE = "kmb-eta-pwa-v3";
+const CACHE = "kmb-eta-pwa-v4";
 const ASSETS = [
   "./",
   "./index.html",
