@@ -90,15 +90,26 @@ main{max-width:880px;margin:0 auto;padding:14px 14px 8px}
   margin-top:10px;min-height:48px;padding:8px 18px;border-radius:999px;
   background:var(--card);border:1.5px solid var(--line);font-size:15.5px;font-weight:700;box-shadow:var(--shadow);
 }
-.keypad{display:none;margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;box-shadow:var(--shadow)}
+.keypad{display:none;margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:8px;box-shadow:var(--shadow)}
 .keypad.open{display:block}
-.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
-.key{height:56px;border-radius:12px;background:var(--chip);font-size:23px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.keys{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.key{height:clamp(40px,5.2dvh,46px);border-radius:10px;background:var(--chip);font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;touch-action:manipulation}
 .key:active{background:var(--red);color:#fff}
 .key:disabled{opacity:.2;pointer-events:none}
-.key.wide{grid-column:span 2;font-size:16px}
-.letter-keys{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.letter-keys .key{flex:1 1 54px;height:50px;font-size:19px}
+.key.wide{grid-column:span 2;font-size:15px}
+.letter-keys{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:6px}
+.letter-keys .key{height:clamp(38px,4.8dvh,42px);font-size:17px}
+/* keyboard open: gain room so whole keypad fits one screen (iPhone 13 Pro 390x844) */
+.search-sticky.kp-open .search-hint{display:none}
+.search-sticky.kp-open .search-box{min-height:56px}
+.search-sticky.kp-open .search-box input{height:44px}
+.search-sticky.kp-open .keypad-toggle{margin-top:6px;min-height:40px;padding:6px 16px}
+@media (max-height:720px){
+  .key{height:40px;font-size:18px}
+  .letter-keys .key{height:38px;font-size:16px}
+  .keypad{padding:6px}
+  .keys,.letter-keys{gap:5px}
+}
 
 /* ---------- sections ---------- */
 .section-title{font-size:19px;font-weight:900;margin:24px 4px 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1048,6 +1059,7 @@ function updateKeypad(q){
 }
 $("keypadToggle").addEventListener("click", function(){
   var open = $("keypad").classList.toggle("open");
+  $("keypad").closest(".search-sticky").classList.toggle("kp-open", open);
   $("keypadToggle").setAttribute("aria-expanded", open);
   $("keypadToggle").textContent = open ? "⌨ 收起路線鍵盤" : "⌨ 用路線鍵盤輸入";
   if (open) loadRoutes().then(function(){ updateKeypad($("searchInput").value.trim().toUpperCase()); });
