@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-<meta name="color-scheme" content="light dark" />
+<meta name="color-scheme" content="light only" />
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
 <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 <link rel="manifest" href="manifest.webmanifest" />
@@ -16,6 +16,7 @@
 <title>九巴班次報時</title>
 <style>
 :root{
+  color-scheme:light only;
   --red:#d71920; --red-dark:#a30f16; --red-soft:#fdecec;
   --bg:#f4f4f6; --card:#ffffff; --ink:#17181c; --muted:#62666f;
   --line:#e2e3e9; --chip:#ececf0; --green:#078a48; --amber:#a35f00;
@@ -23,14 +24,6 @@
   --nav-h:68px;
   --header-h:calc(72px + env(safe-area-inset-top,0px));
   --nav-safe:max(6px, calc(env(safe-area-inset-bottom,0px) * .35));
-}
-@media (prefers-color-scheme: dark){
-  :root{
-    --red:#e8262e; --red-dark:#b3121a; --red-soft:#3a1518;
-    --bg:#101114; --card:#1b1c21; --ink:#f2f2f4; --muted:#a3a9b4;
-    --line:#2b2d34; --chip:#26282f; --green:#2fbf71; --amber:#e8a33d;
-    --shadow:0 2px 14px rgba(0,0,0,.4);
-  }
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -245,7 +238,6 @@ main{max-width:880px;margin:0 auto;padding:14px 14px 8px}
 .stop-eta .rmk{font-size:12.5px;color:var(--amber);font-weight:800;margin-top:2px}
 .star-btn{width:48px;height:48px;flex:none;border-radius:14px;background:var(--chip);font-size:25px;color:var(--muted);display:flex;align-items:center;justify-content:center}
 .star-btn.on{background:#fff3d6;color:var(--amber)}
-@media (prefers-color-scheme: dark){.star-btn.on{background:#3d2f10}}
 
 /* stop detail route rows */
 .stop-route-row{display:grid;grid-template-columns:64px minmax(0,1fr) 92px 48px;align-items:center;gap:9px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px;box-shadow:var(--shadow);min-height:82px}
